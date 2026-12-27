@@ -5,7 +5,7 @@ import java.util.function.Function;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -43,15 +43,16 @@ public class AppliedMekanistics {
 
     public static final String ID = "appmek";
 
-    public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(ID, path);
     }
 
     public AppliedMekanistics(IEventBus bus) {
         AMItems.initialize(bus);
         AMMenus.initialize(bus);
 
-        bus.addListener(MekAE2DataGenerators::onGatherData);
+        bus.addListener(MekAE2DataGenerators::onGatherClientData);
+        bus.addListener(MekAE2DataGenerators::onGatherRegistryEntries);
 
         bus.addListener((RegisterEvent event) -> {
             if (!event.getRegistryKey().equals(Registries.BLOCK)) {
@@ -79,7 +80,7 @@ public class AppliedMekanistics {
             event.enqueueWork(this::initializeAttunement);
         });
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             AppliedMekanisticsClient.initialize(bus);
         }
     }

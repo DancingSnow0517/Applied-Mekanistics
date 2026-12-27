@@ -4,6 +4,26 @@ on:
   release:
     types:
       - published
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.7.0-alpha). Leave empty to use tag/default."
+        required: false
+        type: string
+      version_type:
+        description: "Release channel"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - release
+          - beta
+          - alpha
+      changelog:
+        description: "Changelog markdown (optional)"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -14,33 +34,101 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          MC_VERSION=$(grep -E '^minecraft_version=' gradle.properties | cut -d'=' -f2 | tr -d '\r')
+          echo "mc_version=${MC_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            RAW_TAG="${{ github.event.release.tag_name }}"
+            VERSION="${RAW_TAG#v}"
+            TAG="${RAW_TAG}"
+            TITLE="${{ github.event.release.name }}"
+          else
+            VERSION="${{ inputs.version }}"
+            if [[ -z "${VERSION}" ]]; then
+              VERSION="1.7.0-alpha"
+            fi
+            TAG="v${VERSION}"
+            TITLE="Applied Mekanistics Updated ${VERSION}"
+          fi
+
+          if [[ -z "${TITLE}" ]]; then
+            TITLE="Applied Mekanistics Updated ${VERSION}"
+          fi
+
+          VERSION_TYPE="${{ inputs.version_type }}"
+          if [[ -z "${VERSION_TYPE}" || "${VERSION_TYPE}" == "auto" ]]; then
+            if [[ "${VERSION}" == *alpha* ]]; then
+              VERSION_TYPE="alpha"
+            elif [[ "${VERSION}" == *beta* ]]; then
+              VERSION_TYPE="beta"
+            else
+              VERSION_TYPE="release"
+            fi
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          echo "version_type=${VERSION_TYPE}" >> "$GITHUB_OUTPUT"
+
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v3
-      - name: Set up JDK 21
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          distribution: microsoft
-          java-version: 21
+          distribution: temurin
+          java-version: 25
+
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           cache-disabled: true
+
       - name: Generate data
-        run: ./gradlew runData
+        run: ./gradlew runClientData
         env:
-          APPMEK_VERSION: ${{ github.event.release.tag_name }}
+          APPMEK_VERSION: ${{ steps.meta.outputs.version }}
+
       - name: Build
         run: ./gradlew build
         env:
-          APPMEK_VERSION: ${{ github.event.release.tag_name }}
-      - name: Upload Release Artifact
-        uses: softprops/action-gh-release@v2
+          APPMEK_VERSION: ${{ steps.meta.outputs.version }}
+
+      - name: Publish with mc-publish
+        uses: Kir-Antipov/mc-publish@v3.3
         with:
-          files: build/libs/Applied-Mekanistics-${{ github.event.release.tag_name }}.jar
-          tag_name: ${{ github.event.release.tag_name }}
-      - name: Upload to external sites
-        run: ./gradlew curseforge modrinth
-        env:
-          APPMEK_VERSION: ${{ github.event.release.tag_name }}
-          CURSEFORGE: ${{ secrets.CURSEFORGE }}
-          MODRINTH: ${{ secrets.MODRINTH }}
+          files: build/libs/Applied-Mekanistics-Updated-*.jar
+          name: ${{ steps.meta.outputs.title }}
+          version: ${{ steps.meta.outputs.version }}
+          version-type: ${{ steps.meta.outputs.version_type }}
+          changelog: ${{ github.event.release.body || inputs.changelog || '' }}
+          loaders: neoforge
+          game-versions: ${{ steps.meta.outputs.mc_version }}
+          java: 25
+
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-tag: ${{ steps.meta.outputs.tag }}
+          github-generate-changelog: true
+
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-featured: true
+          modrinth-dependencies: |
+            ae2|required
+            mekanism|required
+            jei|optional
+            jade|optional
+
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-dependencies: |
+            applied-energistics-2|required
+            mekanism|required
+            jei|optional
+            jade|optional

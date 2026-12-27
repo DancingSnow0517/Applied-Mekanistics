@@ -1,80 +1,42 @@
 package me.ramidzkh.mekae2.ae2;
 
-import mekanism.api.Action;
-import mekanism.api.chemical.ChemicalStack;
-import mekanism.api.chemical.IChemicalHandler;
+import org.jetbrains.annotations.Nullable;
+
+import mekanism.api.chemical.ChemicalResource;
 
 import appeng.api.behaviors.GenericInternalInventory;
-import appeng.api.config.Actionable;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AEKeyType;
+import appeng.helpers.ResourceConversion;
+import appeng.helpers.externalstorage.GenericStackInvHandler;
 
-public class GenericStackChemicalStorage implements IChemicalHandler {
+public class GenericStackChemicalStorage extends GenericStackInvHandler<ChemicalResource> {
 
-    private final GenericInternalInventory inv;
+    public static final ResourceConversion<ChemicalResource> CONVERSION = new ResourceConversion<>() {
+        @Override
+        public AEKeyType getKeyType() {
+            return MekanismKeyType.TYPE;
+        }
+
+        @Override
+        public ChemicalResource getVariant(@Nullable AEKey key) {
+            return key instanceof MekanismKey mekanismKey ? mekanismKey.toResource() : ChemicalResource.EMPTY;
+        }
+
+        @Override
+        @Nullable
+        public AEKey getKey(ChemicalResource variant) {
+            return MekanismKey.of(variant);
+        }
+
+        @Override
+        public long getBaseSlotSize(ChemicalResource variant) {
+            return 4L * AEFluidKey.AMOUNT_BUCKET;
+        }
+    };
 
     public GenericStackChemicalStorage(GenericInternalInventory inv) {
-        this.inv = inv;
-    }
-
-    @Override
-    public int getChemicalTanks() {
-        return inv.size();
-    }
-
-    @Override
-    public ChemicalStack getChemicalInTank(int tank) {
-        if (inv.getKey(tank) instanceof MekanismKey what) {
-            return what.withAmount(inv.getAmount(tank));
-        }
-
-        return ChemicalStack.EMPTY;
-    }
-
-    @Override
-    public void setChemicalInTank(int tank, ChemicalStack stack) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public long getChemicalTankCapacity(int tank) {
-        return inv.getCapacity(MekanismKeyType.TYPE);
-    }
-
-    @Override
-    public boolean isValid(int tank, ChemicalStack stack) {
-        var what = MekanismKey.of(stack);
-        return what == null || inv.isAllowedIn(tank, what);
-    }
-
-    @Override
-    public ChemicalStack insertChemical(int tank, ChemicalStack stack, Action action) {
-        var what = MekanismKey.of(stack);
-
-        if (what == null) {
-            return stack;
-        }
-
-        var remainder = stack.getAmount()
-                - inv.insert(tank, what, stack.getAmount(), Actionable.of(action.toFluidAction()));
-
-        if (remainder == 0) {
-            return ChemicalStack.EMPTY;
-        }
-
-        return stack.copyWithAmount(remainder);
-    }
-
-    @Override
-    public ChemicalStack extractChemical(int tank, long amount, Action action) {
-        if (!(inv.getKey(tank) instanceof MekanismKey what)) {
-            return ChemicalStack.EMPTY;
-        }
-
-        var extracted = inv.extract(tank, what, amount, Actionable.of(action.toFluidAction()));
-
-        if (extracted == 0) {
-            return ChemicalStack.EMPTY;
-        }
-
-        return what.withAmount(extracted);
+        super(CONVERSION, MekanismKeyType.TYPE, inv);
     }
 }

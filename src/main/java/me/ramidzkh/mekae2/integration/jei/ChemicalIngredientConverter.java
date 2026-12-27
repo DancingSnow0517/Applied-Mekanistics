@@ -5,20 +5,16 @@ import org.jetbrains.annotations.Nullable;
 import me.ramidzkh.mekae2.ae2.MekanismKey;
 import mekanism.api.IMekanismAccess;
 import mekanism.api.chemical.ChemicalStack;
-import mekanism.api.integration.jei.IMekanismJEIHelper;
-import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientType;
-import tamaized.ae2jeiintegration.api.integrations.jei.IngredientConverter;
 
 import appeng.api.stacks.GenericStack;
+import appeng.client.api.integrations.jei.IngredientConverter;
 
 public class ChemicalIngredientConverter implements IngredientConverter<ChemicalStack> {
     private final IIngredientType<ChemicalStack> ingredientType;
 
     public ChemicalIngredientConverter() {
-        IMekanismJEIHelper mekJeiHelper = IMekanismAccess.INSTANCE.jeiHelper();
-        IIngredientHelper<ChemicalStack> chemicalStackHelper = mekJeiHelper.getChemicalStackHelper();
-        this.ingredientType = chemicalStackHelper.getIngredientType();
+        this.ingredientType = IMekanismAccess.INSTANCE.jeiHelper().getChemicalIngredientType();
     }
 
     @Override
@@ -40,6 +36,6 @@ public class ChemicalIngredientConverter implements IngredientConverter<Chemical
         if (what == null) {
             return null;
         }
-        return new GenericStack(what, chemicalStack.getAmount());
+        return new GenericStack(what, chemicalStack.amount());
     }
 }

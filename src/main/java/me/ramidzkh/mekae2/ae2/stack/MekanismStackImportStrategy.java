@@ -1,15 +1,18 @@
 package me.ramidzkh.mekae2.ae2.stack;
 
+import com.google.common.primitives.Ints;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import me.ramidzkh.mekae2.MekCapabilities;
 import me.ramidzkh.mekae2.ae2.MekanismKey;
 import me.ramidzkh.mekae2.ae2.MekanismKeyType;
-import mekanism.api.Action;
-import mekanism.api.chemical.IChemicalHandler;
+import mekanism.api.chemical.ChemicalResource;
 
 import appeng.api.behaviors.StackImportStrategy;
 import appeng.api.behaviors.StackTransferContext;
@@ -18,7 +21,7 @@ import appeng.core.AELog;
 
 public class MekanismStackImportStrategy implements StackImportStrategy {
 
-    private final BlockCapabilityCache<IChemicalHandler, Direction> cache;
+    private final BlockCapabilityCache<ResourceHandler<ChemicalResource>, Direction> cache;
 
     public MekanismStackImportStrategy(ServerLevel level, BlockPos fromPos, Direction fromSide) {
         this.cache = BlockCapabilityCache.create(MekCapabilities.CHEMICAL.block(), level, fromPos, fromSide);
@@ -42,11 +45,12 @@ public class MekanismStackImportStrategy implements StackImportStrategy {
         var inv = context.getInternalStorage();
 
         // Try to find an extractable resource that fits our filter
-        for (var i = 0; i < handler.getChemicalTanks() && remainingTransferAmount > 0; i++) {
-            var stack = handler.getChemicalInTank(i);
-            var resource = MekanismKey.of(stack);
+        for (var i = 0; i < handler.size() && remainingTransferAmount > 0; i++) {
+            var chemicalResource = handler.getResource(i);
+            var resource = MekanismKey.of(chemicalResource);
 
             if (resource == null
+                    || handler.getAmountAsLong(i) <= 0
                     // Regard a filter that is set on the bus
                     || context.isInFilter(resource) == context.isInverted()) {
                 continue;
@@ -58,9 +62,15 @@ public class MekanismStackImportStrategy implements StackImportStrategy {
                     Actionable.SIMULATE,
                     context.getActionSource());
 
-            // Try to simulate-extract it
-            var amount = handler.extractChemical(resource.withAmount(amountForThisResource), Action.EXECUTE)
-                    .getAmount();
+            if (amountForThisResource <= 0) {
+                continue;
+            }
+
+            long amount;
+            try (var tx = Transaction.open(null)) {
+                amount = handler.extract(i, chemicalResource, Ints.saturatedCast(amountForThisResource), tx);
+                tx.commit();
+            }
 
             if (amount > 0) {
                 var inserted = inv.getInventory().insert(resource, amount, Actionable.MODULATE,
@@ -69,8 +79,10 @@ public class MekanismStackImportStrategy implements StackImportStrategy {
                 if (inserted < amount) {
                     // Be nice and try to give the overflow back
                     var leftover = amount - inserted;
-                    leftover = handler
-                            .insertChemical(resource.withAmount(leftover), Action.EXECUTE).getAmount();
+                    try (var tx = Transaction.open(null)) {
+                        leftover -= handler.insert(i, chemicalResource, Ints.saturatedCast(leftover), tx);
+                        tx.commit();
+                    }
 
                     if (leftover > 0) {
                         AELog.warn("Extracted %dx%s from adjacent storage and voided it because network refused insert",

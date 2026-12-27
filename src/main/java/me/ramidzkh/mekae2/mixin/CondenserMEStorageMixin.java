@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import me.ramidzkh.mekae2.ae2.MekanismKey;
-import mekanism.api.chemical.attribute.ChemicalAttributeValidator;
+import mekanism.api.chemical.ChemicalAttributeValidator;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
@@ -19,7 +19,7 @@ public class CondenserMEStorageMixin {
     private void onInsert(AEKey what, long amount, Actionable mode, IActionSource source,
             CallbackInfoReturnable<Long> cir) {
         if (what instanceof MekanismKey key) {
-            if (!ChemicalAttributeValidator.DEFAULT.process(key.getStack())) {
+            if (!ChemicalAttributeValidator.DEFAULT.process(key.toResource())) {
                 cir.setReturnValue(0L);
             }
         }

@@ -10,10 +10,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import me.ramidzkh.mekae2.AMText;
-import mekanism.api.Action;
-import mekanism.api.inventory.IHashedItem;
 import mekanism.api.inventory.qio.IQIOComponent;
 import mekanism.api.inventory.qio.IQIOFrequency;
 import mekanism.api.security.ISecurityObject;
@@ -33,7 +33,7 @@ import appeng.api.storage.MEStorage;
  */
 public class QioStorageAdapter<DASHBOARD extends BlockEntity & IQIOComponent & ISecurityObject> implements MEStorage {
 
-    private static final Map<IHashedItem, AEItemKey> CACHE = new WeakHashMap<>();
+    private static final Map<ItemResource, AEItemKey> CACHE = new WeakHashMap<>();
 
     private final DASHBOARD dashboard;
     private final @Nullable Direction queriedSide;
@@ -82,7 +82,13 @@ public class QioStorageAdapter<DASHBOARD extends BlockEntity & IQIOComponent & I
                 return 0;
             }
 
-            return freq.massInsert(itemKey.toStack(), amount, Action.fromFluidAction(mode.getFluidAction()));
+            try (var tx = Transaction.open(null)) {
+                var inserted = freq.massInsert(itemKey.toResource(), amount, tx);
+                if (mode == Actionable.MODULATE) {
+                    tx.commit();
+                }
+                return inserted;
+            }
         }
 
         return 0;
@@ -97,7 +103,13 @@ public class QioStorageAdapter<DASHBOARD extends BlockEntity & IQIOComponent & I
                 return 0;
             }
 
-            return freq.massExtract(itemKey.toStack(), amount, Action.fromFluidAction(mode.getFluidAction()));
+            try (var tx = Transaction.open(null)) {
+                var extracted = freq.massExtract(itemKey.toResource(), amount, tx);
+                if (mode == Actionable.MODULATE) {
+                    tx.commit();
+                }
+                return extracted;
+            }
         }
 
         return 0;
@@ -111,9 +123,9 @@ public class QioStorageAdapter<DASHBOARD extends BlockEntity & IQIOComponent & I
             return;
         }
 
-        freq.forAllHashedStored((type, count) -> {
+        freq.forAllStoredTypes((type, count) -> {
             // noinspection ConstantConditions
-            out.add(CACHE.computeIfAbsent(type, it -> AEItemKey.of(it.getInternalStack())), count);
+            out.add(CACHE.computeIfAbsent(type, AEItemKey::of), count);
         });
     }
 

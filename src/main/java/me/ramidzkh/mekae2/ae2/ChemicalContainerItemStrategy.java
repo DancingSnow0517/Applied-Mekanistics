@@ -1,21 +1,26 @@
 package me.ramidzkh.mekae2.ae2;
 
+import com.google.common.primitives.Ints;
+
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import me.ramidzkh.mekae2.MekCapabilities;
-import mekanism.api.Action;
+import mekanism.api.chemical.ChemicalResource;
 
 import appeng.api.behaviors.ContainerItemStrategy;
 import appeng.api.config.Actionable;
 import appeng.api.stacks.GenericStack;
 
-public class ChemicalContainerItemStrategy implements ContainerItemStrategy<MekanismKey, ItemStack> {
+public class ChemicalContainerItemStrategy
+        implements ContainerItemStrategy<MekanismKey, ResourceHandler<ChemicalResource>> {
 
     @Override
     @Nullable
@@ -24,15 +29,9 @@ public class ChemicalContainerItemStrategy implements ContainerItemStrategy<Meka
             return null;
         }
 
-        var handler = stack.getCapability(MekCapabilities.CHEMICAL.item());
-
+        var handler = ItemAccess.forStack(stack).getCapability(MekCapabilities.CHEMICAL.item());
         if (handler != null) {
-            var chemical = handler.extractChemical(Long.MAX_VALUE, Action.SIMULATE);
-            var key = MekanismKey.of(chemical);
-
-            if (key != null) {
-                return new GenericStack(key, chemical.getAmount());
-            }
+            return getExtractableContent(handler);
         }
 
         return null;
@@ -40,64 +39,66 @@ public class ChemicalContainerItemStrategy implements ContainerItemStrategy<Meka
 
     @Override
     @Nullable
-    public ItemStack findCarriedContext(Player player, AbstractContainerMenu menu) {
-        var carried = menu.getCarried();
-
-        if (carried.getCapability(MekCapabilities.CHEMICAL.item()) != null) {
-            return carried;
-        }
-
-        return null;
+    public ResourceHandler<ChemicalResource> findCarriedContext(Player player, AbstractContainerMenu menu) {
+        return ItemAccess.forPlayerCursor(player, menu).getCapability(MekCapabilities.CHEMICAL.item());
     }
 
     @Override
-    public @Nullable ItemStack findPlayerSlotContext(Player player, int slot) {
-        var carried = player.getInventory().getItem(slot);
-
-        if (carried.getCapability(MekCapabilities.CHEMICAL.item()) != null) {
-            return carried;
-        }
-
-        return null;
+    @Nullable
+    public ResourceHandler<ChemicalResource> findPlayerSlotContext(Player player, int slot) {
+        return ItemAccess.forPlayerSlot(player, slot).getCapability(MekCapabilities.CHEMICAL.item());
     }
 
     @Override
-    public long extract(ItemStack context, MekanismKey what, long amount, Actionable mode) {
-        var handler = context.getCapability(MekCapabilities.CHEMICAL.item());
-
-        if (handler == null) {
-            return 0L;
+    public long extract(ResourceHandler<ChemicalResource> context, MekanismKey what, long amount, Actionable mode) {
+        try (var tx = Transaction.open(null)) {
+            int extracted = context.extract(what.toResource(), Ints.saturatedCast(amount), tx);
+            if (mode == Actionable.MODULATE) {
+                tx.commit();
+            }
+            return extracted;
         }
-
-        return handler.extractChemical(what.withAmount(amount), Action.fromFluidAction(mode.getFluidAction()))
-                .getAmount();
     }
 
     @Override
-    public long insert(ItemStack context, MekanismKey what, long amount, Actionable mode) {
-        var handler = context.getCapability(MekCapabilities.CHEMICAL.item());
-
-        if (handler == null) {
-            return 0L;
+    public long insert(ResourceHandler<ChemicalResource> context, MekanismKey what, long amount, Actionable mode) {
+        try (var tx = Transaction.open(null)) {
+            int inserted = context.insert(what.toResource(), Ints.saturatedCast(amount), tx);
+            if (mode == Actionable.MODULATE) {
+                tx.commit();
+            }
+            return inserted;
         }
-
-        return amount - handler.insertChemical(what.withAmount(amount), Action.fromFluidAction(mode.getFluidAction()))
-                .getAmount();
     }
 
     @Override
     public void playFillSound(Player player, MekanismKey what) {
-        player.playNotifySound(SoundEvents.BUCKET_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+        player.playSound(SoundEvents.BUCKET_FILL);
     }
 
     @Override
     public void playEmptySound(Player player, MekanismKey what) {
-        player.playNotifySound(SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 1.0F, 1.0F);
+        player.playSound(SoundEvents.BUCKET_EMPTY);
     }
 
     @Override
     @Nullable
-    public GenericStack getExtractableContent(ItemStack context) {
-        return getContainedStack(context);
+    public GenericStack getExtractableContent(ResourceHandler<ChemicalResource> context) {
+        try (var tx = Transaction.open(null)) {
+            for (int i = 0; i < context.size(); i++) {
+                var resource = context.getResource(i);
+                var key = MekanismKey.of(resource);
+                if (key == null) {
+                    continue;
+                }
+
+                int extracted = context.extract(i, resource, Integer.MAX_VALUE, tx);
+                if (extracted > 0) {
+                    return new GenericStack(key, extracted);
+                }
+            }
+        }
+
+        return null;
     }
 }

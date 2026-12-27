@@ -1,20 +1,26 @@
 modLoader = "javafml"
 loaderVersion = "${loader_version_range}"
-issueTrackerURL = "https://github.com/AppliedEnergistics/Applied-Mekanistics/issues"
+issueTrackerURL = "https://github.com/DancingSnow0517/Applied-Mekanistics/issues"
 license = "See GitHub repository for details"
 
 [[mods]]
 modId = "appmek"
 version = "${version}"
-displayName = "Applied Mekanistics"
+displayName = "Applied Mekanistics Updated"
 description = "Use Mekanism resources through your ME network"
-updateJSONURL = "https://api.modrinth.com/updates/applied-mekanistics/forge_updates.json"
-displayURL = "https://github.com/AppliedEnergistics/Applied-Mekanistics#readme"
-logoFile = "logo.png"
-authors = "ramidzkh"
+displayURL = "https://github.com/DancingSnow0517/Applied-Mekanistics#readme"
+iconFile = "logo.png"
+authors = "ramidzkh, DancingSnow0517"
 
 [[mixins]]
 config = "appmek.mixins.json"
+
+[[dependencies.appmek]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.4.1,26.5)"
+ordering = "NONE"
+side = "BOTH"
 
 [[dependencies.appmek]]
 modId = "neoforge"
@@ -36,3 +42,7 @@ type = "required"
 versionRange = "${mekanism_version_range}"
 ordering = "AFTER"
 side = "BOTH"
+
+[mc-publish]
+modrinth = "GYkxudm6"
+curseforge = "1908535"

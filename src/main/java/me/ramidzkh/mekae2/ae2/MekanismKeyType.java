@@ -1,18 +1,14 @@
 package me.ramidzkh.mekae2.ae2;
 
 import java.util.Objects;
-import java.util.stream.Stream;
 
 import com.mojang.serialization.MapCodec;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.storage.ValueInput;
 
 import me.ramidzkh.mekae2.AMText;
 import me.ramidzkh.mekae2.AppliedMekanistics;
-import mekanism.api.MekanismAPI;
 
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEKey;
@@ -51,19 +47,14 @@ public class MekanismKeyType extends AEKeyType {
     }
 
     @Override
-    public AEKey loadKeyFromTag(HolderLookup.Provider registries, CompoundTag tag) {
-        return MekanismKey.fromTag(registries, tag);
+    public AEKey loadKeyFromTag(ValueInput tag) {
+        return MekanismKey.fromTag(tag);
     }
 
     // Copied from AEFluidKey
     @Override
     public int getAmountPerUnit() {
         return AEFluidKey.AMOUNT_BUCKET;
-    }
-
-    @Override
-    public Stream<TagKey<?>> getTagNames() {
-        return MekanismAPI.CHEMICAL_REGISTRY.getTagNames().map(t -> t);
     }
 
     // Copied from AEFluidKey

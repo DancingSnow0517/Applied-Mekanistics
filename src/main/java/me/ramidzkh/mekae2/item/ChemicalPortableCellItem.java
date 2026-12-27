@@ -2,13 +2,13 @@ package me.ramidzkh.mekae2.item;
 
 import java.util.Objects;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
 import me.ramidzkh.mekae2.ae2.MekanismKey;
 import me.ramidzkh.mekae2.ae2.MekanismKeyType;
-import mekanism.api.chemical.attribute.ChemicalAttributeValidator;
+import mekanism.api.chemical.ChemicalAttributeValidator;
 
 import appeng.api.stacks.AEKey;
 import appeng.items.storage.StorageTier;
@@ -25,14 +25,14 @@ public class ChemicalPortableCellItem extends PortableCellItem {
     public boolean isBlackListed(ItemStack cellItem, AEKey requestedAddition) {
         if (requestedAddition instanceof MekanismKey key) {
             // Disallow storage cells to contain radioactive stuff
-            return !ChemicalAttributeValidator.DEFAULT.process(key.getStack());
+            return !ChemicalAttributeValidator.DEFAULT.process(key.toResource());
         }
 
         return true;
     }
 
     @Override
-    public ResourceLocation getRecipeId() {
+    public Identifier getRecipeId() {
         return Objects.requireNonNull(getRegistryName());
     }
 }
