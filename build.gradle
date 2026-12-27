@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "me.ramidzkh"
-version = System.getenv("APPMEK_VERSION") ?: "1.7.0-alpha"
+version = System.getenv("APPMEK_VERSION") ?: "26.4.1-alpha.1"
 
 repositories {
     mavenCentral()

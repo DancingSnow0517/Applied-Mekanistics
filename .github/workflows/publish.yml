@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 1.7.0-alpha). Leave empty to use tag/default."
+        description: "Release version (e.g. 26.4.1-alpha.1). Leave empty to use tag/default."
         required: false
         type: string
       version_type:
@@ -52,7 +52,7 @@ jobs:
           else
             VERSION="${{ inputs.version }}"
             if [[ -z "${VERSION}" ]]; then
-              VERSION="1.7.0-alpha"
+              VERSION="26.4.1-alpha.1"
             fi
             TAG="v${VERSION}"
             TITLE="Applied Mekanistics Updated ${VERSION}"
